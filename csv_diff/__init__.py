@@ -85,7 +85,21 @@ def compare(previous, current, show_unchanged=False):
         result["removed"] = [previous[id] for id in removed]
     if changed:
         for id in changed:
-            diffs = list(diff(previous[id], current[id], ignore=ignore_columns))
+            previous_row = previous[id]
+            current_row = current[id]
+            if ignore_columns:
+                # Filter literal column names before dictdiffer interprets dots as paths.
+                previous_row = {
+                    field: value
+                    for field, value in previous_row.items()
+                    if field not in ignore_columns
+                }
+                current_row = {
+                    field: value
+                    for field, value in current_row.items()
+                    if field not in ignore_columns
+                }
+            diffs = list(diff(previous_row, current_row))
             if diffs:
                 changes = {
                     "key": id,
