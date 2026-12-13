@@ -45,7 +45,7 @@ def _simplify_json_row(r, common_keys):
     # Convert list/dict values into JSON serialized strings
     for key, value in r.items():
         if isinstance(value, (dict, tuple, list)):
-            r[key] = json.dumps(value)
+            r[key] = json.dumps(value, sort_keys=True)
     for key in common_keys:
         if key not in r:
             r[key] = None
