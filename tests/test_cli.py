@@ -138,7 +138,7 @@ def test_json_files(json_files):
         "added": [],
         "removed": [],
         "changed": [
-            {"key": 1, "changes": {"nested": ['{"foo": 3}', '{"foo": 3, "bar": 5}']}},
+            {"key": 1, "changes": {"nested": ['{"foo": 3}', '{"bar": 5, "foo": 3}']}},
             {
                 "key": 2,
                 "changes": {"name": ["Pancakes", "Pancakes!"], "extra": [None, 1]},
@@ -147,6 +147,79 @@ def test_json_files(json_files):
         "columns_added": [],
         "columns_removed": [],
     } == json.loads(result.output.strip())
+
+
+@pytest.mark.parametrize("key_args", [[], ["--key", "id"]])
+@pytest.mark.parametrize(
+    "previous_value,current_value",
+    [
+        ({"first": 1, "second": 2}, {"second": 2, "first": 1}),
+        (
+            {"outer": {"first": 1, "second": 2}},
+            {"outer": {"second": 2, "first": 1}},
+        ),
+        (
+            [{"first": 1, "second": 2}, {"keep": 3}],
+            [{"second": 2, "first": 1}, {"keep": 3}],
+        ),
+    ],
+)
+def test_json_object_key_order_is_ignored(
+    tmp_path, key_args, previous_value, current_value
+):
+    one = tmp_path / "one.json"
+    two = tmp_path / "two.json"
+    one.write_text(json.dumps([{"id": 1, "nested": previous_value}]))
+    two.write_text(json.dumps([{"id": 1, "nested": current_value}]))
+
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(two), "--format", "json", "--json"] + key_args
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "columns_added": [],
+        "columns_removed": [],
+    }
+
+
+@pytest.mark.parametrize("key_args", [[], ["--key", "id"]])
+@pytest.mark.parametrize(
+    "previous_value,current_value",
+    [
+        ({"first": 1, "second": 2}, {"second": 3, "first": 1}),
+        ([{"first": 1}, {"second": 2}], [{"second": 2}, {"first": 1}]),
+    ],
+)
+def test_json_nested_changes_are_reported(
+    tmp_path, key_args, previous_value, current_value
+):
+    one = tmp_path / "one.json"
+    two = tmp_path / "two.json"
+    one.write_text(json.dumps([{"id": 1, "nested": previous_value}]))
+    two.write_text(json.dumps([{"id": 1, "nested": current_value}]))
+
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(two), "--format", "json", "--json"] + key_args
+    )
+
+    assert result.exit_code == 0, result.output
+    previous_text = json.dumps(previous_value, sort_keys=True)
+    current_text = json.dumps(current_value, sort_keys=True)
+    assert json.loads(result.output) == {
+        "added": [] if key_args else [{"id": 1, "nested": current_text}],
+        "removed": [] if key_args else [{"id": 1, "nested": previous_text}],
+        "changed": (
+            [{"key": 1, "changes": {"nested": [previous_text, current_text]}}]
+            if key_args
+            else []
+        ),
+        "columns_added": [],
+        "columns_removed": [],
+    }
 
 
 def test_sniff_format(tsv_files):
