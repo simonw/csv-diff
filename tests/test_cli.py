@@ -300,3 +300,17 @@ def test_diff_with_extras(tmpdir):
     """
     ).strip()
     assert result.output.strip() == expected
+
+
+def test_show_unchanged_with_custom_key(tmpdir):
+    one = tmpdir / "one.csv"
+    two = tmpdir / "two.csv"
+    one.write("sku,id,price\nA,12,3\n")
+    two.write("sku,id,price\nA,12,4\n")
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(two), "--key", "sku", "--show-unchanged", "--json"]
+    )
+    assert result.exit_code == 0
+    change = json.loads(result.output)["changed"][0]
+    assert change["key"] == "A"
+    assert change["unchanged"] == {"id": "12"}
