@@ -1,10 +1,12 @@
 import csv
+import sys
 from dictdiffer import diff
 import json
 import hashlib
 
 
 def load_csv(fp, key=None, dialect=None):
+    csv.field_size_limit(sys.maxsize)
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
         peek = fp.read(1024**2)
