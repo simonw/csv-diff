@@ -4,6 +4,10 @@ import json
 import hashlib
 
 
+class DuplicateColumnError(ValueError):
+    pass
+
+
 def load_csv(fp, key=None, dialect=None):
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
@@ -16,6 +20,12 @@ def load_csv(fp, key=None, dialect=None):
             pass
     fp = csv.reader(fp, dialect=(dialect or "excel"))
     headings = next(fp)
+    # A dict would silently keep only the last value for a repeated header.
+    seen = set()
+    for heading in headings:
+        if heading in seen:
+            raise DuplicateColumnError("Duplicate column name: {!r}".format(heading))
+        seen.add(heading)
     rows = [dict(zip(headings, line)) for line in fp]
     if key:
         keyfn = lambda r: r[key]
