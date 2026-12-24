@@ -4,6 +4,30 @@ import json
 import hashlib
 
 
+class MissingKeyError(KeyError):
+    "The key column is missing, either from the whole file or from one row"
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
+
+    def __str__(self):
+        # KeyError would show the repr() of the message
+        return self.message
+
+
+def _check_key(key, columns, rows):
+    if key not in columns:
+        raise MissingKeyError(
+            "key column '{}' not found. Available columns: {}".format(
+                key, ", ".join(columns)
+            )
+        )
+    for i, row in enumerate(rows, 1):
+        if key not in row:
+            raise MissingKeyError("row {} has no key column '{}'".format(i, key))
+
+
 def load_csv(fp, key=None, dialect=None):
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
@@ -18,6 +42,7 @@ def load_csv(fp, key=None, dialect=None):
     headings = next(fp)
     rows = [dict(zip(headings, line)) for line in fp]
     if key:
+        _check_key(key, headings, rows)
         keyfn = lambda r: r[key]
     else:
         keyfn = lambda r: hashlib.sha1(
@@ -33,6 +58,10 @@ def load_json(fp, key=None):
     for item in raw_list:
         common_keys.update(item.keys())
     if key:
+        if raw_list:
+            # A dict rather than common_keys, to keep the columns in file order
+            columns = list(dict.fromkeys(k for item in raw_list for k in item))
+            _check_key(key, columns, raw_list)
         keyfn = lambda r: r[key]
     else:
         keyfn = lambda r: hashlib.sha1(

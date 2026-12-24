@@ -300,3 +300,64 @@ def test_diff_with_extras(tmpdir):
     """
     ).strip()
     assert result.output.strip() == expected
+
+
+def assert_missing_key_error(result, filename, columns):
+    # An uncaught KeyError also gives exit code 1, so check for a clean exit too
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    assert result.output.strip() == (
+        "Error: {}: key column 'nope' not found. Available columns: {}".format(
+            filename, columns
+        )
+    )
+
+
+def test_missing_key_csv(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write(ONE)
+    two = tmpdir / "two.csv"
+    two.write(TWO)
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--key", "nope"])
+    assert_missing_key_error(result, one, "id, name, age")
+
+
+def test_missing_key_only_in_second_csv(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("nope,name\n1,Cleo\n")
+    two = tmpdir / "two.csv"
+    two.write("id,name\n1,Cleo\n")
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--key", "nope"])
+    assert_missing_key_error(result, two, "id, name")
+
+
+def test_missing_key_json(tmpdir):
+    one = tmpdir / "one.json"
+    one.write(json.dumps([{"id": 1, "name": "Cleo"}]))
+    two = tmpdir / "two.json"
+    two.write(json.dumps([{"id": 1, "name": "Pancakes"}]))
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(two), "--key", "nope", "--format", "json"]
+    )
+    assert_missing_key_error(result, one, "id, name")
+
+
+@pytest.mark.parametrize(
+    "format,content",
+    [
+        # The blank line is read as a row with no values
+        ("csv", "id,name\n1,Cleo\n\n2,Pancakes\n"),
+        ("json", '[{"id": 1, "name": "Cleo"}, {"name": "Pancakes"}]'),
+    ],
+)
+def test_key_missing_from_one_row(tmpdir, format, content):
+    one = tmpdir / "one"
+    one.write(content)
+    result = CliRunner().invoke(
+        cli.cli, [str(one), str(one), "--key", "id", "--format", format]
+    )
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    assert result.output.strip() == "Error: {}: row 2 has no key column 'id'".format(
+        one
+    )
