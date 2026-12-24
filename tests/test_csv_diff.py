@@ -115,3 +115,17 @@ def test_tsv():
         "columns_added": [],
         "columns_removed": [],
     } == diff
+
+
+def test_empty_csv_files():
+    diff = compare(
+        load_csv(io.StringIO("id,name,age\n"), key="id"),
+        load_csv(io.StringIO("id,name,age\n"), key="id"),
+    )
+    assert {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "columns_added": [],
+        "columns_removed": [],
+    } == diff
