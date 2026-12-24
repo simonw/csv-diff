@@ -300,3 +300,14 @@ def test_diff_with_extras(tmpdir):
     """
     ).strip()
     assert result.output.strip() == expected
+
+
+@pytest.mark.parametrize("sep", [",", "\t"])
+def test_duplicate_headers(tmp_path, sep):
+    path = tmp_path / "prices.csv"
+    path.write_text("id,cost,cost\n1,40,80\n".replace(",", sep))
+    with path.open() as fp, pytest.raises(ValueError, match="Duplicate column name: 'cost'"):
+        load_csv(fp, key="id")
+    result = CliRunner().invoke(cli.cli, [str(path), str(path), "--key", "id"])
+    assert result.exit_code == 1
+    assert "prices.csv: Duplicate column name: 'cost'" in result.output

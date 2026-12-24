@@ -1,6 +1,6 @@
 import click
 import json as std_json
-from . import load_csv, load_json, compare, human_text
+from . import DuplicateColumnError, load_csv, load_json, compare, human_text
 
 
 @click.command()
@@ -66,9 +66,11 @@ def cli(previous, current, key, format, json, singular, plural, show_unchanged, 
         if format == "json":
             return load_json(open(filename), key=key)
         else:
-            return load_csv(
-                open(filename, newline=""), key=key, dialect=dialect.get(format)
-            )
+            with open(filename, newline="") as fp:
+                try:
+                    return load_csv(fp, key=key, dialect=dialect.get(format))
+                except DuplicateColumnError as ex:
+                    raise click.ClickException("{}: {}".format(filename, ex))
 
     previous_data = load(previous)
     current_data = load(current)
