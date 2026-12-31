@@ -4,7 +4,7 @@ import json
 import hashlib
 
 
-def load_csv(fp, key=None, dialect=None):
+def load_csv(fp, key=None, dialect=None, key_fn=None):
     if dialect is None and fp.seekable():
         # Peek at first 1MB to sniff the delimiter and other dialect details
         peek = fp.read(1024**2)
@@ -17,7 +17,9 @@ def load_csv(fp, key=None, dialect=None):
     fp = csv.reader(fp, dialect=(dialect or "excel"))
     headings = next(fp)
     rows = [dict(zip(headings, line)) for line in fp]
-    if key:
+    if key_fn:
+        keyfn = key_fn
+    elif key:
         keyfn = lambda r: r[key]
     else:
         keyfn = lambda r: hashlib.sha1(
@@ -26,13 +28,15 @@ def load_csv(fp, key=None, dialect=None):
     return {keyfn(r): r for r in rows}
 
 
-def load_json(fp, key=None):
+def load_json(fp, key=None, key_fn=None):
     raw_list = json.load(fp)
     assert isinstance(raw_list, list)
     common_keys = set()
     for item in raw_list:
         common_keys.update(item.keys())
-    if key:
+    if key_fn:
+        keyfn = key_fn
+    elif key:
         keyfn = lambda r: r[key]
     else:
         keyfn = lambda r: hashlib.sha1(
@@ -52,7 +56,7 @@ def _simplify_json_row(r, common_keys):
     return r
 
 
-def compare(previous, current, show_unchanged=False):
+def compare(previous, current, show_unchanged=False, ignore_key_field=None):
     result = {
         "added": [],
         "removed": [],
@@ -96,8 +100,11 @@ def compare(previous, current, show_unchanged=False):
                             current_value,
                         ]
                         for _, field, (prev_value, current_value) in diffs
+                        if field != ignore_key_field
                     },
                 }
+                if not changes["changes"]:
+                    continue
                 if show_unchanged:
                     changes["unchanged"] = {
                         field: value

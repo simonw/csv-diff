@@ -65,6 +65,12 @@ def test_row_changed():
     } == diff
 
 
+def test_load_csv_custom_key_function():
+    data = "id,value\nKey1,old\n"
+    rows = load_csv(io.StringIO(data), key_fn=lambda row: row["id"].casefold())
+    assert rows == {"key1": {"id": "Key1", "value": "old"}}
+
+
 def test_row_added():
     diff = compare(
         load_csv(io.StringIO(THREE), key="id"), load_csv(io.StringIO(TWO), key="id")

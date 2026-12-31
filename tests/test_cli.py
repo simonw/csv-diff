@@ -60,6 +60,44 @@ def test_human_cli(tmpdir):
     )
 
 
+def test_key_case_insensitive_cli(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("ID,Value\nkey1,value1\n")
+    two = tmpdir / "two.csv"
+    two.write("ID,Value\nKey1,value11\n")
+    result = CliRunner().invoke(
+        cli.cli,
+        [str(one), str(two), "--key", "ID", "--key-case-insensitive", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["changed"] == [
+        {"key": "key1", "changes": {"Value": ["value1", "value11"]}}
+    ]
+
+
+def test_key_case_insensitive_ignores_case_only_key_changes(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("ID,Value\nkey1,value1\n")
+    two = tmpdir / "two.csv"
+    two.write("ID,Value\nKey1,value1\n")
+    result = CliRunner().invoke(
+        cli.cli,
+        [str(one), str(two), "--key", "ID", "--key-case-insensitive", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["changed"] == []
+
+
+def test_key_case_insensitive_requires_key(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write(ONE)
+    two = tmpdir / "two.csv"
+    two.write(TWO)
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--key-case-insensitive"])
+    assert result.exit_code == 2
+    assert "--key-case-insensitive requires --key" in result.output
+
+
 def test_human_cli_alternative_names(tmpdir):
     one = tmpdir / "one.csv"
     one.write(ONE)
