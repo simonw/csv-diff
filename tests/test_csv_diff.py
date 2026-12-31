@@ -65,6 +65,13 @@ def test_row_changed():
     } == diff
 
 
+def test_csv_ignores_blank_lines_after_data():
+    data = "id,value\n1,one\n\n"
+    assert load_csv(io.StringIO(data), key="id") == {
+        "1": {"id": "1", "value": "one"}
+    }
+
+
 def test_row_added():
     diff = compare(
         load_csv(io.StringIO(THREE), key="id"), load_csv(io.StringIO(TWO), key="id")
