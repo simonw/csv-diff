@@ -1,6 +1,6 @@
 import click
 import json as std_json
-from . import load_csv, load_json, compare, human_text
+from . import load_csv, load_json, compare, human_text, csv_text
 
 
 @click.command()
@@ -26,6 +26,9 @@ from . import load_csv, load_json, compare, human_text
     "--json", type=bool, default=False, help="Output changes as JSON", is_flag=True
 )
 @click.option(
+    "--csv", "csv_output", is_flag=True, help="Output normalized changes as CSV"
+)
+@click.option(
     "--singular",
     type=str,
     default=None,
@@ -49,16 +52,21 @@ from . import load_csv, load_json, compare, human_text
     multiple=True,
     help="key: format string - define extra fields to display",
 )
-def cli(previous, current, key, format, json, singular, plural, show_unchanged, extras):
+def cli(previous, current, key, format, json, csv_output, singular, plural, show_unchanged, extras):
     "Diff two CSV or JSON files"
     dialect = {
         "csv": "excel",
         "tsv": "excel-tab",
     }
 
-    if extras and json:
+    if json and csv_output:
         raise click.UsageError(
-            "Extra fields are not supported in JSON output mode",
+            "Choose either JSON or CSV output",
+            ctx=click.get_current_context(),
+        )
+    if extras and (json or csv_output):
+        raise click.UsageError(
+            "Extra fields are not supported in JSON or CSV output mode",
             ctx=click.get_current_context(),
         )
 
@@ -76,6 +84,8 @@ def cli(previous, current, key, format, json, singular, plural, show_unchanged, 
     diff = compare(previous_data, current_data, show_unchanged)
     if json:
         print(std_json.dumps(diff, indent=4))
+    elif csv_output:
+        print(csv_text(diff, key), end="")
     else:
         print(
             human_text(diff, key, singular, plural, current=current_data, extras=extras)

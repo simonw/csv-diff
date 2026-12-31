@@ -111,6 +111,35 @@ def test_human_cli_json(tmpdir):
     } == json.loads(result.output.strip())
 
 
+def test_csv_output_normalizes_changes(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write("id,name,age\n1,Cleo,4\n2,Pancakes,2\n")
+    two = tmpdir / "two.csv"
+    two.write("id,name,age\n1,Cleo,5\n3,Bailey,1\n")
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--key", "id", "--csv"])
+    assert result.exit_code == 0, result.output
+    assert list(csv.reader(io.StringIO(result.output))) == [
+        ["change", "key", "field", "previous", "current"],
+        ["added", "3", "id", "", "3"],
+        ["added", "3", "name", "", "Bailey"],
+        ["added", "3", "age", "", "1"],
+        ["removed", "2", "id", "2", ""],
+        ["removed", "2", "name", "Pancakes", ""],
+        ["removed", "2", "age", "2", ""],
+        ["changed", "1", "age", "4", "5"],
+    ]
+
+
+def test_csv_output_is_exclusive_with_json(tmpdir):
+    one = tmpdir / "one.csv"
+    one.write(ONE)
+    two = tmpdir / "two.csv"
+    two.write(TWO)
+    result = CliRunner().invoke(cli.cli, [str(one), str(two), "--json", "--csv"])
+    assert result.exit_code == 2
+    assert "Choose either JSON or CSV output" in result.output
+
+
 def test_tsv_files(tsv_files):
     one, two = tsv_files
     result = CliRunner().invoke(
