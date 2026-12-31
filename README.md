@@ -101,6 +101,20 @@ You can use the `--json` option to get a machine-readable difference:
         "columns_removed": []
     }
 
+### CSV output
+
+Use `--csv` to write a normalized, one-field-per-record change log that can be
+processed with other command-line tools:
+
+```bash
+csv-diff one.csv two.csv --key=id --csv
+```
+
+The output columns are `change`, `key`, `field`, `previous`, and `current`.
+Added and removed rows produce one record per field. Changed rows produce one
+record per changed field. The `key` column is populated when `--key` is given.
+`--csv` and `--json` are mutually exclusive.
+
 ### Adding templated extras
 
 You can specify additional keys to be displayed in the human-readable format using the `--extra` option:

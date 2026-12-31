@@ -2,6 +2,7 @@ import csv
 from dictdiffer import diff
 import json
 import hashlib
+import io
 
 
 def load_csv(fp, key=None, dialect=None):
@@ -202,6 +203,23 @@ def human_row(row, prefix=""):
     for key, value in row.items():
         bits.append("{}{}: {}".format(prefix, key, value))
     return "\n".join(bits)
+
+
+def csv_text(result, key=None):
+    """Serialize a comparison as normalized CSV change records."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["change", "key", "field", "previous", "current"])
+    for row in result["added"]:
+        for field, value in row.items():
+            writer.writerow(["added", row.get(key, "") if key else "", field, "", value])
+    for row in result["removed"]:
+        for field, value in row.items():
+            writer.writerow(["removed", row.get(key, "") if key else "", field, value, ""])
+    for row in result["changed"]:
+        for field, values in row["changes"].items():
+            writer.writerow(["changed", row["key"], field, values[0], values[1]])
+    return output.getvalue()
 
 
 def human_extras(row, extras):
