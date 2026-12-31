@@ -16,7 +16,7 @@ def load_csv(fp, key=None, dialect=None):
             pass
     fp = csv.reader(fp, dialect=(dialect or "excel"))
     headings = next(fp)
-    rows = [dict(zip(headings, line)) for line in fp]
+    rows = [dict(zip(headings, line)) for line in fp if line]
     if key:
         keyfn = lambda r: r[key]
     else:
