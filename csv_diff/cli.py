@@ -17,6 +17,11 @@ from . import load_csv, load_json, compare, human_text
     "--key", type=str, default=None, help="Column to use as a unique ID for each row"
 )
 @click.option(
+    "--key-case-insensitive",
+    is_flag=True,
+    help="Compare key values without regard to letter case",
+)
+@click.option(
     "--format",
     type=click.Choice(["csv", "tsv", "json"]),
     default=None,
@@ -49,7 +54,7 @@ from . import load_csv, load_json, compare, human_text
     multiple=True,
     help="key: format string - define extra fields to display",
 )
-def cli(previous, current, key, format, json, singular, plural, show_unchanged, extras):
+def cli(previous, current, key, key_case_insensitive, format, json, singular, plural, show_unchanged, extras):
     "Diff two CSV or JSON files"
     dialect = {
         "csv": "excel",
@@ -62,18 +67,33 @@ def cli(previous, current, key, format, json, singular, plural, show_unchanged, 
             ctx=click.get_current_context(),
         )
 
+    if key_case_insensitive and not key:
+        raise click.UsageError(
+            "--key-case-insensitive requires --key",
+            ctx=click.get_current_context(),
+        )
+    key_fn = (lambda row: row[key].casefold()) if key_case_insensitive else None
+
     def load(filename):
         if format == "json":
-            return load_json(open(filename), key=key)
+            return load_json(open(filename), key=key, key_fn=key_fn)
         else:
             return load_csv(
-                open(filename, newline=""), key=key, dialect=dialect.get(format)
+                open(filename, newline=""),
+                key=key,
+                dialect=dialect.get(format),
+                key_fn=key_fn,
             )
 
     previous_data = load(previous)
     current_data = load(current)
 
-    diff = compare(previous_data, current_data, show_unchanged)
+    diff = compare(
+        previous_data,
+        current_data,
+        show_unchanged,
+        ignore_key_field=key if key_case_insensitive else None,
+    )
     if json:
         print(std_json.dumps(diff, indent=4))
     else:

@@ -50,6 +50,7 @@ Consider two CSV files:
       age: 2
 
 The `--key=id` option means that the `id` column should be treated as the unique key, to identify which records have changed.
+Use `--key-case-insensitive` with `--key` when key values should match without regard to case.
 
 The tool will automatically detect if your files are comma- or tab-separated. You can over-ride this automatic detection and force the tool to use a specific format using `--format=tsv` or `--format=csv`.
 
@@ -133,6 +134,15 @@ You can also import the Python library into your own code like so:
         load_csv(open("one.csv"), key="id"),
         load_csv(open("two.csv"), key="id")
     )
+
+For custom key normalization, pass a `key_fn` callback that receives each row:
+
+```python
+diff = compare(
+    load_csv(open("one.csv"), key_fn=lambda row: row["id"].casefold()),
+    load_csv(open("two.csv"), key_fn=lambda row: row["id"].casefold()),
+)
+```
 
 `diff` will now contain the same data structure as the output in the `--json` example above.
 
