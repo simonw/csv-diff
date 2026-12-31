@@ -115,3 +115,17 @@ def test_tsv():
         "columns_added": [],
         "columns_removed": [],
     } == diff
+
+
+def test_load_csv_allows_very_large_fields():
+    import io
+    from csv_diff import load_csv
+
+    long_value = "A" * 200000
+    rows = list(
+        load_csv(
+            io.StringIO("id,sequence\n1,{}\n".format(long_value)),
+            key="id",
+        ).values()
+    )
+    assert rows == [{"id": "1", "sequence": long_value}]
